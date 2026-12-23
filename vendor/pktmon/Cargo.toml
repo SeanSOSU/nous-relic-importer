@@ -80,6 +80,7 @@ features = [
     "Win32_System_Console",
     "Win32_System_Diagnostics_Etw",
     "Win32_System_LibraryLoader",
+    "Win32_System_Threading",
 ]
 
 [dev-dependencies.utf16string]

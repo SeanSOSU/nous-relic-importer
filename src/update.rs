@@ -203,7 +203,12 @@ fn spawn(plan: Plan, hub: Hub, key: Option<PublicKey>, state: State) -> Updater 
         .try_proxy_from_env(true)
         .build();
     let worker = Worker { plan, key, hub, state: state.clone(), agent, staged: None, download: None };
-    std::thread::Builder::new().name("updates".into()).spawn(move || worker.run(receiver)).ok();
+    let run = move || {
+        #[cfg(windows)]
+        crate::win::lower_thread();
+        worker.run(receiver)
+    };
+    std::thread::Builder::new().name("updates".into()).spawn(run).ok();
     Updater { state, requests }
 }
 

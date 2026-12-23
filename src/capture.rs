@@ -54,10 +54,13 @@ fn archivers(processes: &[String]) -> usize {
 
 /// Watches what runs beside the app: Reliquary Archiver coming or going, and the game running for a minute and a
 /// half with none of its traffic in view. Past the start screen, that means something carries it where the packet
-/// monitor does not look, most often a VPN or ping booster: said instead of waiting on.
+/// monitor does not look, most often a VPN or ping booster: said instead of waiting on. A login that has not brought
+/// the account within a minute lost packets on the way, and only another login brings it: said too.
 #[cfg(windows)]
 async fn watch_processes(hub: Hub, restart: std::sync::Arc<tokio::sync::Notify>) {
     const GRACE: Duration = Duration::from_secs(90);
+    const LOGIN: Duration = Duration::from_secs(60);
+    let mut logging_in_since: Option<std::time::Instant> = None;
     let mut running_since: Option<std::time::Instant> = None;
     let mut archivers_before = None;
     loop {
@@ -72,7 +75,12 @@ async fn watch_processes(hub: Hub, restart: std::sync::Arc<tokio::sync::Notify>)
         running_since = running.then(|| running_since.unwrap_or_else(std::time::Instant::now));
         let hidden = running_since.is_some_and(|since| since.elapsed() >= GRACE) && hub.game_quiet_for(GRACE);
         let status = hub.status().borrow().clone();
+        logging_in_since = (status == Status::LoggingIn).then(|| logging_in_since.unwrap_or_else(std::time::Instant::now));
         match status {
+            Status::LoggingIn if logging_in_since.is_some_and(|since| since.elapsed() >= LOGIN) => {
+                warn!("the login did not bring the account: packets were lost");
+                hub.set_status(Status::NeedsRelogin);
+            }
             Status::WaitingForGame if hidden => {
                 warn!("the game is running, but none of its traffic is in view");
                 hub.set_status(Status::GameUnseen);

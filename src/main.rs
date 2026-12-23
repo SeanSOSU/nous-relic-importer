@@ -270,7 +270,7 @@ fn main() {
     let show = win::Signal::create(win::Signal::SHOW).expect("creating the show signal");
     tracing::info!(version = env!("CARGO_PKG_VERSION"), background = options.background, "started");
 
-    // Below normal, so the game never waits on it.
+    // Below normal, so the game never waits on it; the packet capture alone keeps up with the game.
     win::lower_priority();
 
     let hub = hub::Hub::new(cache_file(&options));
@@ -284,8 +284,10 @@ fn main() {
         let test_relay = options.test_relay;
         let recorder = recorder(&options);
         std::thread::spawn(move || {
+            win::lower_thread();
             let runtime = tokio::runtime::Builder::new_multi_thread()
                 .worker_threads(2)
+                .on_thread_start(win::lower_thread)
                 .enable_all()
                 .build()
                 .expect("tokio runtime");

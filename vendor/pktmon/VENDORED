@@ -4,7 +4,9 @@ Copied from pktmon 0.6.2 on crates.io (https://github.com/emmachase/pktmon, MIT,
 - src/legacy/etw.rs: its own ETW session name and GUID (upstream: "PktMon-Consumer"). Every app on this crate
   shares upstream's, and each one's start closes the session of that name, so on Windows 10 starting Reliquary
   Archiver silenced this app and the other way round.
-- src/realtime/mod.rs: its own live session name (upstream: "PktMon Rust").
+- src/realtime/mod.rs: its own live session name (upstream: "PktMon Rust"), and the thread that reads the driver's
+  buffer runs at the highest priority (keep_up; Cargo.toml has Win32_System_Threading for it), so a busy PC does not
+  lose a login's packets.
 - src/lib.rs: Capture::new_legacy(), the Windows 10 backend on any Windows, for testing it on Windows 11.
 - src/realtime/c_api.rs: extern "system" for upstream's "stdcall", the same ABI on x64 without a warning per line.
 

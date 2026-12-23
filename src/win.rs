@@ -254,12 +254,46 @@ pub fn process_names() -> Vec<String> {
     names
 }
 
+/// The app's own threads run below normal so the game never waits on them, but the process does not: the packet
+/// monitor's threads live in it, and on a busy PC they lost a login's burst of packets when they ran that low too
+/// (the sign-in task starts the whole process below normal). Each of the app's long-running threads calls
+/// `lower_thread`.
 pub fn lower_priority() {
-    use windows_sys::Win32::System::Threading::{BELOW_NORMAL_PRIORITY_CLASS, SetPriorityClass};
-    unsafe { SetPriorityClass(GetCurrentProcess(), BELOW_NORMAL_PRIORITY_CLASS) };
+    use windows_sys::Win32::System::Threading::{NORMAL_PRIORITY_CLASS, SetPriorityClass};
+    unsafe { SetPriorityClass(GetCurrentProcess(), NORMAL_PRIORITY_CLASS) };
+    lower_thread();
+}
+
+/// Below normal for the calling thread. A thread it starts begins at normal again.
+pub fn lower_thread() {
+    use windows_sys::Win32::System::Threading::{GetCurrentThread, SetThreadPriority, THREAD_PRIORITY_LOWEST};
+    unsafe { SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_LOWEST) };
 }
 
 pub fn message(text: &str) {
     let (text, title) = (wide(text), wide(crate::APP_NAME));
     unsafe { MessageBoxW(std::ptr::null_mut(), text.as_ptr(), title.as_ptr(), MB_OK | MB_ICONINFORMATION) };
+}
+
+#[cfg(test)]
+mod tests {
+    use windows_sys::Win32::System::Threading::{
+        GetCurrentThread, GetPriorityClass, GetThreadPriority, NORMAL_PRIORITY_CLASS, THREAD_PRIORITY_LOWEST, THREAD_PRIORITY_NORMAL,
+    };
+
+    use super::GetCurrentProcess;
+
+    /// The packet monitor starts its own threads, which nothing here lowers: they must come out at normal.
+    #[test]
+    fn the_apps_threads_run_low_and_the_packet_monitors_do_not() {
+        std::thread::spawn(|| {
+            super::lower_priority();
+            assert_eq!(unsafe { GetPriorityClass(GetCurrentProcess()) }, NORMAL_PRIORITY_CLASS);
+            assert_eq!(unsafe { GetThreadPriority(GetCurrentThread()) }, THREAD_PRIORITY_LOWEST);
+            let other = std::thread::spawn(|| unsafe { GetThreadPriority(GetCurrentThread()) }).join().unwrap();
+            assert_eq!(other, THREAD_PRIORITY_NORMAL);
+        })
+        .join()
+        .unwrap();
+    }
 }

@@ -91,10 +91,23 @@ extern "system" fn event_callback(
     }
 }
 
+// Nous Relic Importer: the thread that empties the driver's buffer runs ahead of the rest of the PC. The driver
+// drops what does not fit, and a login's burst fills the buffer in a moment when every core is busy.
+fn keep_up() {
+    use windows::Win32::System::Threading::{
+        GetCurrentThread, SetThreadPriority, THREAD_PRIORITY_TIME_CRITICAL,
+    };
+    thread_local!(static RAISED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) });
+    if !RAISED.replace(true) {
+        unsafe { SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_TIME_CRITICAL) };
+    }
+}
+
 extern "system" fn data_callback(
     context: *mut c_void,
     data: *const c_api::PacketMonitorStreamDataDescriptor,
 ) {
+    keep_up();
     let start = std::time::Instant::now();
     let context = unsafe { &mut *(context as UserContext) };
 
