@@ -137,8 +137,12 @@ mod wasm {
 }
 
 #[cfg(test)]
+#[path = "../examples/made_up_login.rs"]
+mod made_up_login;
+
+#[cfg(test)]
 mod tests {
-    use super::decode;
+    use super::{decode, made_up_login};
 
     #[test]
     fn a_capture_without_the_game_says_so() {
@@ -149,15 +153,36 @@ mod tests {
         assert!(decode(b"not a capture").unwrap_err().contains("not a capture file"));
     }
 
-    /// A real login, recorded from the PearlSR emulator through the app's relay (`--emulator --record`).
+    /// The account in `capture`, which must have a whole one.
+    fn account(capture: &[u8]) -> serde_json::Value {
+        serde_json::from_str(&decode(capture).expect("the login does not decode")).unwrap()
+    }
+
     #[test]
-    fn an_emulator_login_comes_out_as_the_whole_account() {
-        let capture = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/emulator-login.pcap")).unwrap();
-        let decoded = decode(&capture).expect("the recorded login does not decode: on a new protocol it needs a new emulator recording");
-        let export: serde_json::Value = serde_json::from_str(&decoded).unwrap();
+    fn a_login_comes_out_as_the_whole_account() {
+        let export = account(&made_up_login::pcap());
         assert_eq!(export["metadata"]["trailblazer"], "Caelus");
-        assert_eq!(export["relics"].as_array().unwrap().len(), 564);
-        assert_eq!(export["light_cones"].as_array().unwrap().len(), 94);
-        assert_eq!(export["characters"].as_array().unwrap().len(), 94);
+        assert_eq!(export["relics"].as_array().unwrap().len(), made_up_login::RELIC_COUNT);
+        assert_eq!(export["characters"].as_array().unwrap().len(), made_up_login::CHARACTERS.len());
+        let light_cones = export["light_cones"].as_array().unwrap();
+        assert_eq!(light_cones.len(), made_up_login::CHARACTERS.len());
+        for (character, light_cone) in made_up_login::CHARACTERS {
+            let (character, light_cone) = (character.to_string(), light_cone.to_string());
+            assert!(export["characters"].as_array().unwrap().iter().any(|c| c["id"] == character), "{character}");
+            assert!(light_cones.iter().any(|c| c["id"] == light_cone && c["location"] == character), "{light_cone} on {character}");
+            assert_eq!(export["relics"].as_array().unwrap().iter().filter(|r| r["location"] == character).count(), 6, "{character}");
+        }
+    }
+
+    /// The made-up login is written with reliquary's definitions, so it decodes whether they are right or not. This one
+    /// reads a real login, from a recording kept outside the repo (README.md, "Every game patch", step 3).
+    #[test]
+    #[ignore = "needs NRI_LOGIN_PCAP, the path of a recorded login"]
+    fn a_recorded_login_comes_out_as_the_whole_account() {
+        let path = std::env::var("NRI_LOGIN_PCAP").expect("NRI_LOGIN_PCAP: the path of a recorded login");
+        let export = account(&std::fs::read(path).unwrap());
+        let count = |list: &str| export[list].as_array().unwrap().len();
+        println!("{} relics, {} light cones, {} characters", count("relics"), count("light_cones"), count("characters"));
+        assert!(count("relics") > 0 && count("light_cones") > 0 && count("characters") > 0);
     }
 }

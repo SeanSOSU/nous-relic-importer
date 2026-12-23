@@ -7,7 +7,7 @@ description = "The live importer the desktop and Android apps share: the game's 
 
 [dependencies]
 # Keep this tag the same as the app's, core's and the decoder's; tools/update-reliquary.ps1 sets all of them.
-reliquary = { git = "https://github.com/IceDynamix/reliquary", tag = "v25.0.0", features = ["proto-rqa"] }
+reliquary = { git = "https://github.com/IceDynamix/reliquary", tag = "v26.0.0", features = ["proto-rqa"] }
 sync-core = { path = "../core", features = ["stream"] }
 
 axum = { version = "0.8", features = ["ws"] }
@@ -18,6 +18,6 @@ tokio = { version = "1", features = ["rt", "macros", "sync", "time", "net", "io-
 tracing = "0.1"
 
 [dev-dependencies]
-# Writes the game messages the decoder tests send after a recorded login; reliquary's own version, which
+# Writes the game messages the decoder tests send, the made-up login's included; reliquary's own version, which
 # tools/update-reliquary.ps1 copies.
 protobuf = "=3.7.1"

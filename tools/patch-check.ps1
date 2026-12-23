@@ -25,8 +25,6 @@ $ProgressPreference = "SilentlyContinue"
 $repo = Split-Path -Parent $PSScriptRoot
 $out = Join-Path $repo "target\patch-check"
 $taskName = "Nous Relic Importer patch check"
-# What the tests that replay decoder/tests/emulator-login.pcap say when it no longer decodes.
-$stale = "needs a new emulator recording"
 
 if ($Register) {
     $arguments = "-NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$PSCommandPath`" -Jobs $Jobs -Worktree `"$Worktree`""
@@ -108,17 +106,12 @@ function Get-FirstError([string]$Log) {
     if ($first) { $first.Line } else { "see the log" }
 }
 
-# What a cargo run's log says: passed, its first error, or which tests failed and whether they replay the recording.
+# What a cargo run's log says: passed, its first error, or which tests failed.
 function Get-Verdict([int]$Exit, [string]$Log) {
     if (-not $Exit) { return "passed" }
     $failed = [regex]::Matches([IO.File]::ReadAllText($Log), '(?ms)^---- (\S+) stdout ----\r?$(.*?)(?=^---- |^failures:\r?$|\z)')
     if (-not $failed.Count) { return "failed: $(Get-FirstError $Log)" }
-    $replays = @($failed | Where-Object { $_.Groups[2].Value.Contains($stale) } | ForEach-Object { $_.Groups[1].Value })
-    $others = @($failed | Where-Object { -not $_.Groups[2].Value.Contains($stale) } | ForEach-Object { $_.Groups[1].Value })
-    $verdict = @()
-    if ($replays) { $verdict += "the $($replays.Count) tests that replay the emulator recording fail, so it $stale" }
-    if ($others) { $verdict += "$($others.Count) other tests fail: $($others -join ', ')" }
-    $verdict -join "; "
+    "$($failed.Count) tests fail: $(@($failed | ForEach-Object { $_.Groups[1].Value }) -join ', ')"
 }
 
 try {
@@ -215,9 +208,9 @@ try {
     # Leave the branch free to check out, merge or delete from the repo itself.
     Invoke-Git -C $Worktree switch --quiet --detach
 
-    $recording = if ($tests.Contains($stale)) {
-        "The capture tests replay decoder/tests/emulator-login.pcap, recorded on the old protocol: record a PearlSR login " +
-        "on the new one (``--emulator --record``), put it in that file's place and set the counts its tests expect. "
+    $recording = if ($protocol) {
+        "Its tests log a made-up account in, which does not show that a real login decodes: record a PearlSR one on the " +
+        "new protocol, keep it out of the repo, and check it as README.md's ""Every game patch"" says. "
     } else { "" }
     $candidate = "not published: the release build did not pass"
     if ($build -eq "passed") {

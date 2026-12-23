@@ -102,6 +102,10 @@ impl Decoder {
 }
 
 #[cfg(test)]
+#[path = "../../decoder/examples/made_up_login.rs"]
+mod made_up_login;
+
+#[cfg(test)]
 mod tests {
     use std::collections::HashMap;
 
@@ -115,6 +119,7 @@ mod tests {
     use sync_core::packets::{EMULATOR_PORT, TcpStream, Transport, ip_in_ethernet, transport};
 
     use super::Decoder;
+    use super::made_up_login::{self, RELIC_COUNT};
     use crate::hub::{Hub, Status};
 
     /// The frames of a little-endian microsecond pcap, as the recorder writes them.
@@ -151,7 +156,7 @@ mod tests {
         segment
     }
 
-    /// The recorded emulator login, through the capture's own path, and what a test needs to carry on as the
+    /// The made-up emulator login, through the capture's own path, and what a test needs to carry on as the
     /// server: the bag it sent, and where its stream ends.
     struct Session {
         hub: Hub,
@@ -163,10 +168,9 @@ mod tests {
 
     impl Session {
         fn logged_in() -> Self {
-            let pcap = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/../decoder/tests/emulator-login.pcap")).unwrap();
             let (hub, mut decoder) = (Hub::new(None), Decoder::default());
             let (mut stream, mut bag, mut end) = (TcpStream::default(), None, None);
-            for frame in pcap_frames(&pcap) {
+            for frame in pcap_frames(&made_up_login::pcap()) {
                 if let Some(Transport::Tcp { src: EMULATOR_PORT, seq, syn, payload, .. }) = ip_in_ethernet(frame).map(|(_, ip)| transport(ip)) {
                     if !payload.is_empty() {
                         end = Some((frame.to_vec(), seq.wrapping_add(payload.len() as u32)));
@@ -181,8 +185,8 @@ mod tests {
             }
             let status = hub.status().borrow().clone();
             assert!(
-                matches!(status, Status::Synced { relics: 564, fresh: true, .. }),
-                "the recorded login came out as {status:?}: on a new protocol it needs a new emulator recording"
+                matches!(status, Status::Synced { relics: RELIC_COUNT, fresh: true, .. }),
+                "the login came out as {status:?}"
             );
             let (template, seq) = end.unwrap();
             Session { hub, decoder, bag: bag.unwrap(), template, seq }
@@ -248,7 +252,7 @@ mod tests {
         session.send(sync);
         let update = pages.try_recv().expect("the page gets the change, with no new login");
         assert!(update.contains(r#""event":"UpdateRelics""#) && update.contains("9000001"), "{update}");
-        assert_eq!(session.hub.summary().unwrap().relics, 565);
+        assert_eq!(session.hub.summary().unwrap().relics, RELIC_COUNT + 1);
 
         // One the account had, upgraded: changed in place, not added.
         let mut upgraded = session.bag.relic_list[1].clone();
@@ -258,7 +262,7 @@ mod tests {
         session.send(sync);
         let update = pages.try_recv().unwrap();
         assert!(update.contains(&upgraded.unique_id.to_string()) && update.contains(r#""level":15"#), "{update}");
-        assert!(matches!(*session.hub.status().borrow(), Status::Synced { relics: 565, fresh: true, .. }));
+        assert!(matches!(*session.hub.status().borrow(), Status::Synced { relics, fresh: true, .. } if relics == RELIC_COUNT + 1));
     }
 
     #[test]
@@ -294,7 +298,7 @@ mod tests {
         let after = session.account();
         let worn_after = wearers(&after["relics"]);
         assert_eq!((&worn_after[&a_id], &worn_after[&b_id]), (&worn_before[&b_id], &worn_before[&a_id]));
-        assert_eq!(after["relics"].as_array().unwrap().len(), 564);
+        assert_eq!(after["relics"].as_array().unwrap().len(), RELIC_COUNT);
 
         // Light cones the same way.
         let cones: Vec<_> = session.bag.equipment_list.iter().filter(|c| c.equip_avatar_id != 0).collect();
@@ -322,7 +326,7 @@ mod tests {
         let (_, mut pages) = session.hub.subscribe();
         let ids = |update: &Value| -> Vec<String> { update["data"].as_array().unwrap().iter().map(|v| v.as_str().unwrap().to_owned()).collect() };
 
-        // Salvaging: the server's update names the relics that are gone. (This recorded account wears every relic it
+        // Salvaging: the server's update names the relics that are gone. (The made-up account wears every relic it
         // has, so these come off a character first in game; the update is the same.)
         let salvaged: Vec<u32> = session.bag.relic_list.iter().take(3).map(|r| r.unique_id).collect();
         let mut sync = PlayerSyncScNotify::new();
@@ -333,9 +337,9 @@ mod tests {
         assert_eq!(ids(&update), salvaged.iter().map(u32::to_string).collect::<Vec<_>>());
         // A page that opens now, and the saved account, no longer have them.
         let left = wearers(&session.account()["relics"]);
-        assert_eq!(left.len(), 561);
+        assert_eq!(left.len(), RELIC_COUNT - 3);
         assert!(salvaged.iter().all(|id| !left.contains_key(&id.to_string())));
-        assert!(matches!(*session.hub.status().borrow(), Status::Synced { relics: 561, fresh: true, .. }));
+        assert!(matches!(*session.hub.status().borrow(), Status::Synced { relics, fresh: true, .. } if relics == RELIC_COUNT - 3));
 
         // A light cone fed to another as experience goes the same way.
         let used = session.bag.equipment_list[0].unique_id;

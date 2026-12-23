@@ -10,6 +10,11 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 # Keep this tag the same as the app's and core's.
-reliquary = { git = "https://github.com/IceDynamix/reliquary", tag = "v25.0.0", features = ["proto-rqa"] }
+reliquary = { git = "https://github.com/IceDynamix/reliquary", tag = "v26.0.0", features = ["proto-rqa"] }
 serde_json = "1"
 sync-core = { path = "../core" }
+
+[dev-dependencies]
+# Writes the made-up login's messages (examples/made_up_login.rs); reliquary's own version, which
+# tools/update-reliquary.ps1 copies.
+protobuf = "=3.7.1"

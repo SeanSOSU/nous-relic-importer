@@ -131,9 +131,10 @@ docker run --rm --cpus 2 -v "$PWD:/src:ro" -v nri-cargo:/usr/local/cargo/registr
   cargo build --locked --release --target x86_64-unknown-linux-musl
 ```
 
-`tools/linux-e2e.sh <binary> decoder/tests/emulator-login.pcap`, run as root in the same image, tests the
+`tools/linux-e2e.sh <binary> made-up-login.pcap`, run as root in the same image, tests the
 whole Linux path: a normal user's first run installs and is granted the capability (through a stand-in
-`pkexec`), the recorded emulator login is replayed onto loopback, and the site's socket and the window page
+`pkexec`), a made-up emulator login (`cargo run -p sync-decoder --example made_up_login -- made-up-login.pcap`
+writes it) is replayed onto loopback, and the site's socket and the window page
 must both have the account; then it quits and uninstalls. The packet socket's own test needs CAP_NET_RAW:
 `cargo test -- --ignored` as root there.
 
@@ -142,15 +143,18 @@ to it. Once [Reliquary](https://github.com/IceDynamix/reliquary) has tagged the 
 
 1. `.\tools\update-reliquary.ps1` sets Reliquary's newest tag (or `-Reliquary <tag>`) on every `reliquary` entry:
    `Cargo.toml`, `core/Cargo.toml` (dependency and build-dependency), `decoder/Cargo.toml` and `live/Cargo.toml`,
-   with Reliquary's own `protobuf` version on the tests' one. It copies Reliquary Archiver's exporter into
-   `core/src/export` again only when the archiver has released a different one since `core/src/export/VENDORED`'s
-   tag; most patches need none.
+   with Reliquary's own `protobuf` version on the exporter's and the tests' (`core`, `decoder`, `live`). It copies Reliquary
+   Archiver's exporter into `core/src/export` again only when the archiver has released a different one since
+   `core/src/export/VENDORED`'s tag; most patches need none.
 2. If the script warns that the archiver's `build.rs` changed, mirror its downloads in `core/build.rs`.
-3. The tests that replay `decoder/tests/emulator-login.pcap` fail on a new protocol, saying it needs a new emulator
-   recording: record a PearlSR login on the new protocol (`--emulator --record`), put it in that file's place and set
-   the counts its tests expect.
+3. The tests log a made-up account in, written with Reliquary's own definitions, so they pass whether or not those
+   are the game's. To see a real login decode, record a PearlSR one on the new protocol (`--emulator --record`) and run
+   `cargo test -p sync-decoder -- --ignored --nocapture` with `NRI_LOGIN_PCAP` set to its path. **Never commit a
+   recorded login**, the emulator's included: this repo is public.
 4. Put TurnBasedGameData's newest commit in `core/gamedata.rev` (its id, then its title), so the new patch's
-   characters, light cones and relic sets are in the tables: the exporter leaves out any item they do not name.
+   characters, light cones and relic sets are in the tables: the exporter leaves out any item they do not name. Put
+   the patch's new characters and light cones in `core/tests/game_tables.rs`, which checks that a login brings them in.
+   If it finds a character missing from one of the tables, that commit is not whole yet: take a later one.
 5. Raise `version` in `Cargo.toml`, `cargo test --workspace`, the release builds, and publish them (below).
    Installed copies pick the new version up within six hours.
 
@@ -278,8 +282,8 @@ cargo build -p sync-decoder --target wasm32-wasip1 --release
 ```
 
 then, in the site's repo, `node scripts/generate-sync-decoder.mjs <path to this repo>` copies the module in.
-`decoder/tests/emulator-login.pcap` is a PearlSR login recorded through `--emulator --record` (server side
-only) and is decoded by `cargo test -p sync-decoder`.
+Its tests (`cargo test -p sync-decoder`) read the made-up login in `decoder/examples/made_up_login.rs`; the site's
+read the same one as a file, which `cargo run -p sync-decoder --example made_up_login -- <file>` writes.
 
 ## Credits
 
