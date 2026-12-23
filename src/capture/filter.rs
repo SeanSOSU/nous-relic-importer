@@ -1,5 +1,5 @@
 //! The socket filter the Linux capture hands the kernel: the game's UDP packets, either direction, and the
-//! emulator's TCP stream from its server. Everything else is dropped before it reaches the app. Classic BPF,
+//! test session's TCP stream from its server. Everything else is dropped before it reaches the app. Classic BPF,
 //! run on the packet from its IP header (a cooked packet socket strips the link header first).
 
 /// One classic BPF instruction: opcode, jump-if-true, jump-if-false, operand.
@@ -42,7 +42,7 @@ pub const GAME_FILTER: [Insn; 24] = [
     (LDH_IND, 0, 0, 2),         // 17  destination port a game port?
     (JGE, 0, 4, 23301),         // 18
     (JGT, 3, 2, 23302),         // 19  -> drop, else keep
-    (LDH_IND, 0, 0, 0),         // 20  TCP: from the emulator's port?
+    (LDH_IND, 0, 0, 0),         // 20  TCP: from the test port?
     (JEQ, 0, 1, 23301),         // 21
     (RET, 0, 0, KEEP),          // 22  keep
     (RET, 0, 0, 0),             // 23  drop
@@ -108,14 +108,14 @@ mod tests {
     }
 
     #[test]
-    fn keeps_the_game_and_the_emulators_server_side_and_nothing_else() {
+    fn keeps_the_game_and_a_test_sessions_server_side_and_nothing_else() {
         let keep = |packet: Vec<u8>| run(&GAME_FILTER, &packet) == KEEP;
         // The game, either direction, both ports, both IP versions.
         assert!(keep(ipv4(17, 0, 51000, 23301)));
         assert!(keep(ipv4(17, 0, 23302, 51000)));
         assert!(keep(ipv6(17, 23301, 51000)));
         assert!(keep(ipv6(17, 51000, 23302)));
-        // The emulator's server side only.
+        // A test session's server side only.
         assert!(keep(ipv4(6, 0, 23301, 50000)));
         assert!(keep(ipv6(6, 23301, 50000)));
         assert!(!keep(ipv4(6, 0, 50000, 23301)));

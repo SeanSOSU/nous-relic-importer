@@ -5,7 +5,6 @@
 #[cfg(windows)]
 mod app;
 mod capture;
-mod emulator;
 mod i18n;
 #[cfg(windows)]
 mod install;
@@ -13,6 +12,7 @@ mod install;
 mod linux;
 mod record;
 mod settings;
+mod test_relay;
 #[cfg(any(windows, target_os = "linux"))]
 mod update;
 mod view;
@@ -48,10 +48,10 @@ struct Options {
     uninstall: bool,
     /// No tray icon and no window: for automated checks.
     headless: bool,
-    /// Test against the PearlSR emulator: relay its client's TCP connection instead of capturing the live
-    /// game (no admin needed, nothing installed).
-    emulator: bool,
-    /// With --emulator: also write the relayed session to this pcap file, for testing the capture-file decoder.
+    /// Test mode: relay a test session's TCP connection instead of capturing the live game (no admin needed,
+    /// nothing installed).
+    test_relay: bool,
+    /// With --test-relay: also write the relayed session to this pcap file, for testing the capture-file decoder.
     record: Option<PathBuf>,
     /// Linux, run as root by pkexec at install: give the installed copy the capability to capture, then exit.
     grant_capture: bool,
@@ -74,7 +74,7 @@ impl Options {
             portable: false,
             uninstall: false,
             headless: false,
-            emulator: false,
+            test_relay: false,
             record: None,
             grant_capture: false,
             update: false,
@@ -89,7 +89,7 @@ impl Options {
                 "--portable" => options.portable = true,
                 "--uninstall" => options.uninstall = true,
                 "--headless" => options.headless = true,
-                "--emulator" => options.emulator = true,
+                "--test-relay" => options.test_relay = true,
                 "--grant-capture" => options.grant_capture = true,
                 "--update" => options.update = true,
                 "--record" => options.record = args.next().map(PathBuf::from),
@@ -208,7 +208,7 @@ fn main() {
         options.take_over();
     }
 
-    if options.replay.is_none() && !options.emulator {
+    if options.replay.is_none() && !options.test_relay {
         // This same build is already running: running it again brings its window up, without a UAC prompt.
         if win::SingleInstance::other_running() && (install::running_installed() || install::installed_is_current()) {
             if !win::Signal::send(win::Signal::SHOW) {
@@ -281,7 +281,7 @@ fn main() {
         let hub = hub.clone();
         let origins = options.allow_origins.clone();
         let replay = options.replay.clone();
-        let emulator = options.emulator;
+        let test_relay = options.test_relay;
         let recorder = recorder(&options);
         std::thread::spawn(move || {
             let runtime = tokio::runtime::Builder::new_multi_thread()
@@ -296,8 +296,8 @@ fn main() {
                         Ok(Ok(export)) => hub.publish_saved(export),
                         _ => hub.set_status(hub::Status::Failed(format!("could not read {}", path.display()))),
                     },
-                    None if emulator => {
-                        tokio::spawn(emulator::run(hub.clone(), recorder));
+                    None if test_relay => {
+                        tokio::spawn(test_relay::run(hub.clone(), recorder));
                     }
                     None => {
                         tokio::spawn(capture::run(hub.clone()));
@@ -342,11 +342,11 @@ fn open_site_unless_a_page_connects(hub: &hub::Hub, site: String) {
     });
 }
 
-/// The account is kept on disk between runs; a test against the emulator keeps its own file, and a replay none.
+/// The account is kept on disk between runs; a test session keeps its own file, and a replay none.
 fn cache_file(options: &Options) -> Option<PathBuf> {
-    match (&options.replay, options.emulator) {
+    match (&options.replay, options.test_relay) {
         (Some(_), _) => None,
-        (None, true) => Some(data_dir().join("last-import-emulator.json")),
+        (None, true) => Some(data_dir().join("last-import-test.json")),
         (None, false) => Some(data_dir().join("last-import.json")),
     }
 }
@@ -415,7 +415,7 @@ fn main() {
 
     // The packet socket comes first, while this process has the capability the installed file gives it; the
     // capability goes before any other thread exists.
-    let capturing = options.replay.is_none() && !options.emulator;
+    let capturing = options.replay.is_none() && !options.test_relay;
     let socket = (capturing && !options.uninstall).then(capture::packet_socket::PacketSocket::open);
     linux::drop_capabilities();
 
@@ -501,7 +501,7 @@ fn main() {
         }
         None => match options.replay.clone() {
             Some(path) => Work::Replay(path),
-            None => Work::Emulator(recorder(&options)),
+            None => Work::TestRelay(recorder(&options)),
         },
     };
     linux::lower_priority();

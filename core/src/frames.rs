@@ -1,4 +1,4 @@
-//! The game's message frames, as they appear in a plain byte stream (the PearlSR emulator's TCP connection;
+//! The game's message frames, as they appear in a plain byte stream (a test session's TCP connection;
 //! the live game's arrive inside KCP and are reassembled by reliquary instead).
 
 pub const HEAD_MAGIC: [u8; 4] = 0x9D74_C714u32.to_be_bytes();

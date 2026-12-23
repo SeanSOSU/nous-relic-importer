@@ -1,12 +1,12 @@
-//! The game's packets as any capture sees them: which IP packets are the game's, and the emulator's TCP stream
+//! The game's packets as any capture sees them: which IP packets are the game's, and a test session's TCP stream
 //! put back in order. Shared by the app's live capture and the capture-file decoder.
 
 use crate::frames::frames;
 
 /// The live game's KCP-over-UDP ports.
 pub const GAME_PORTS: [u16; 2] = [23301, 23302];
-/// The PearlSR emulator serves the same protocol over plain TCP on this port.
-pub const EMULATOR_PORT: u16 = 23301;
+/// A test session carries the same protocol over plain TCP on this port.
+pub const TEST_PORT: u16 = 23301;
 
 pub enum Transport<'a> {
     Udp { src: u16, dst: u16 },

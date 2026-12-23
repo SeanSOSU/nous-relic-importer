@@ -1,4 +1,4 @@
-//! A made-up account logging in, as the PearlSR emulator's server sends it over plain TCP. The decoder's and the live
+//! A made-up account logging in, as a test session carries it over plain TCP. The decoder's and the live
 //! importer's tests read it, so the repo needs no recorded login: a recording holds somebody's account and is never
 //! committed. As a program it writes the same capture to a file, for the site's tests and tools/linux-e2e.sh:
 //!
@@ -18,7 +18,7 @@ use reliquary::network::command::proto::PlayerGetTokenScRsp::PlayerGetTokenScRsp
 use reliquary::network::command::proto::Relic::Relic;
 use reliquary::network::command::proto::RelicAffix::RelicAffix;
 use sync_core::frames::{HEAD_MAGIC, TAIL_MAGIC};
-use sync_core::packets::{EMULATOR_PORT, ethernet_frame};
+use sync_core::packets::{TEST_PORT, ethernet_frame};
 
 /// Each character and the light cone they wear: the male Trailblazer (Destruction), March 7th, Ellen, Astra Yao.
 pub const CHARACTERS: [(u32, u32); 4] = [(8001, 20000), (1001, 20003), (1514, 23066), (1515, 23067)];
@@ -45,7 +45,7 @@ fn frame(id: u16, message: &impl Message) -> Vec<u8> {
 fn segment(seq: u32, flags: u8, payload: &[u8]) -> Vec<u8> {
     let mut ip = vec![0x45, 0, 0, 0, 0, 0, 0, 0, 64, 6, 0, 0, 127, 0, 0, 1, 127, 0, 0, 1];
     ip[2..4].copy_from_slice(&((40 + payload.len()) as u16).to_be_bytes());
-    ip.extend(EMULATOR_PORT.to_be_bytes());
+    ip.extend(TEST_PORT.to_be_bytes());
     ip.extend(50000u16.to_be_bytes());
     ip.extend(seq.to_be_bytes());
     ip.extend([0, 0, 0, 0, 0x50, flags, 0xff, 0xff, 0, 0, 0, 0]);

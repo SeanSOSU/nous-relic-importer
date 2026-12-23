@@ -1,9 +1,9 @@
-//! Test mode for the PearlSR emulator (`--emulator`), so the whole path can run without a live account. The
-//! emulator's client talks plain TCP to 127.0.0.1:23301 with no encryption, and packet capture cannot see
-//! loopback traffic. So this mode stands in the connection: Windows hands a connection for 127.0.0.1:23301 to a
-//! listener bound to exactly that address ahead of PearlSR's 0.0.0.0 one, and the relay passes it on to PearlSR
-//! through 127.0.0.2, reading the server's game frames on the way into the same exporter the live capture feeds.
-//! It is in the path only while the app runs. The frames and protobufs are the live game's.
+//! Test mode (`--test-relay`), so the whole path can run without a live account. A test session is plain TCP to
+//! 127.0.0.1:23301 with no encryption, and packet capture cannot see loopback traffic. So this mode stands in the
+//! connection: Windows hands a connection for 127.0.0.1:23301 to a listener bound to exactly that address ahead of
+//! one on 0.0.0.0, and the relay passes it on through 127.0.0.2, reading the server's game frames on the way into
+//! the same exporter the live capture feeds. It is in the path only while the app runs. The frames and protobufs
+//! are the live game's.
 
 use std::collections::HashMap;
 use std::net::{Ipv4Addr, SocketAddr};
@@ -82,11 +82,11 @@ pub async fn run(hub: Hub, recorder: Option<Arc<Recorder>>) {
     let listener = match listener {
         Ok(listener) => listener,
         Err(e) => {
-            warn!(%e, "emulator relay did not start");
-            return hub.set_status(Status::Failed(format!("could not stand in front of the emulator ({e})")));
+            warn!(%e, "test relay did not start");
+            return hub.set_status(Status::Failed(format!("could not start the test relay ({e})")));
         }
     };
-    info!("relaying the emulator's game connection");
+    info!("relaying a test session");
     if !hub.is_synced() {
         hub.set_status(Status::WaitingForGame);
     }
@@ -111,7 +111,7 @@ pub async fn run(hub: Hub, recorder: Option<Arc<Recorder>>) {
             for frame in frames(buffer) {
                 match GameCommand::try_new(frame) {
                     Ok(command) => accounts.command(&reader, id, command),
-                    Err(e) => debug!(%e, "unreadable emulator frame"),
+                    Err(e) => debug!(%e, "unreadable test frame"),
                 }
             }
         }
@@ -122,14 +122,14 @@ pub async fn run(hub: Hub, recorder: Option<Arc<Recorder>>) {
         let (client, peer) = match listener.accept().await {
             Ok(accepted) => accepted,
             Err(e) => {
-                warn!(%e, "emulator relay stopped accepting");
+                warn!(%e, "test relay stopped accepting");
                 continue;
             }
         };
         let server = match TcpStream::connect(SocketAddr::from(([127, 0, 0, 2], GAME_PORT))).await {
             Ok(server) => server,
             Err(e) => {
-                warn!(%e, "the emulator's gameserver is not answering on 127.0.0.2");
+                warn!(%e, "nothing is answering on 127.0.0.2");
                 continue;
             }
         };

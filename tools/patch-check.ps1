@@ -209,8 +209,8 @@ try {
     Invoke-Git -C $Worktree switch --quiet --detach
 
     $recording = if ($protocol) {
-        "Its tests log a made-up account in, which does not show that a real login decodes: record a PearlSR one on the " +
-        "new protocol, keep it out of the repo, and check it as README.md's ""Every game patch"" says. "
+        "Its tests log a made-up account in, which does not show that a real login decodes: check a capture of one, " +
+        "kept out of the repo, as README.md's ""Every game patch"" says. "
     } else { "" }
     $candidate = "not published: the release build did not pass"
     if ($build -eq "passed") {

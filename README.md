@@ -95,20 +95,10 @@ updates** and the window's **Check now** read the feed at once. The window shows
 | `--headless` | No tray icon and no window (for automated checks) |
 | `--uninstall` | Remove the installed copy (what Installed apps runs) |
 | `--background` | Start without the window (what the sign-in task passes) |
-| `--emulator` | Test against the PearlSR emulator instead of the live game (no admin, nothing installed) |
 | `--grant-capture` | Linux: what the password prompt runs, as root, to give the installed copy CAP_NET_RAW |
 | `--update-feed <url>` | Read updates from this feed instead of the latest GitHub release's (HTTPS, or HTTP to this machine); any feed but the public one is checked every 15 minutes |
 | `--test-channel` | Follow the test channel: every release candidate, before it is released (see "Test channel") |
 | `--update` | What the updater runs a downloaded version with: replace the installed copy and start it |
-
-## Testing without a live account
-
-Start the PearlSR emulator, then run `nous-relic-importer.exe --emulator` before its game client logs in. PearlSR speaks the live game's protocol (same
-command ids and protobufs as the `reliquary` tag here) but over plain TCP on loopback with no encryption, which
-packet capture cannot see. So this mode relays the client's connection instead: it listens on
-`127.0.0.1:23301`, which Windows prefers over PearlSR's `0.0.0.0:23301`, passes everything through to PearlSR
-on `127.0.0.2`, and reads the account on the way. Relics that arrive without substats are configured that way
-in PearlSR's `config.json`.
 
 ## Building
 
@@ -133,7 +123,7 @@ docker run --rm --cpus 2 -v "$PWD:/src:ro" -v nri-cargo:/usr/local/cargo/registr
 
 `tools/linux-e2e.sh <binary> made-up-login.pcap`, run as root in the same image, tests the
 whole Linux path: a normal user's first run installs and is granted the capability (through a stand-in
-`pkexec`), a made-up emulator login (`cargo run -p sync-decoder --example made_up_login -- made-up-login.pcap`
+`pkexec`), a made-up login (`cargo run -p sync-decoder --example made_up_login -- made-up-login.pcap`
 writes it) is replayed onto loopback, and the site's socket and the window page
 must both have the account; then it quits and uninstalls. The packet socket's own test needs CAP_NET_RAW:
 `cargo test -- --ignored` as root there.
@@ -148,9 +138,9 @@ to it. Once [Reliquary](https://github.com/IceDynamix/reliquary) has tagged the 
    `core/src/export/VENDORED`'s tag; most patches need none.
 2. If the script warns that the archiver's `build.rs` changed, mirror its downloads in `core/build.rs`.
 3. The tests log a made-up account in, written with Reliquary's own definitions, so they pass whether or not those
-   are the game's. To see a real login decode, record a PearlSR one on the new protocol (`--emulator --record`) and run
-   `cargo test -p sync-decoder -- --ignored --nocapture` with `NRI_LOGIN_PCAP` set to its path. **Never commit a
-   recorded login**, the emulator's included: this repo is public.
+   are the game's. To see a real login decode, run
+   `cargo test -p sync-decoder -- --ignored --nocapture` with `NRI_LOGIN_PCAP` set to a capture of one. **Never commit
+   a recorded login**: this repo is public.
 4. Put TurnBasedGameData's newest commit in `core/gamedata.rev` (its id, then its title), so the new patch's
    characters, light cones and relic sets are in the tables: the exporter leaves out any item they do not name. Put
    the patch's new characters and light cones in `core/tests/game_tables.rs`, which checks that a login brings them in.
@@ -237,7 +227,7 @@ at build time). Sign the newer one with `nri-release sign --public <test public 
 
 - **Windows:** `tools\windows-update-e2e.ps1 -Old <older build> -Feed <signed folder>` installs the older one under a
   scratch `LOCALAPPDATA`. It checks the hand-over happens by itself with no game running, and with `-Phase active`
-  that it waits out a game session (`--emulator` traffic) and five quiet minutes first. It needs no admin and
+  that it waits out a game session (a made-up one) and five quiet minutes first. It needs no admin and
   touches no real install.
 - **Linux:** `tools/linux-update-e2e.sh <older build> <signed folder>`, as root in the Docker image, installs the
   older build as a normal user, switches starting at login off, and installs the update from the window. It checks
@@ -267,7 +257,7 @@ cd android
 ./gradlew assembleDebug --max-workers=2
 ```
 
-The Gradle build runs cargo-ndk for arm64 phones and the x86_64 emulator first (`-PcargoJobs=` sets its jobs).
+The Gradle build runs cargo-ndk for arm64 and x86_64 Android first (`-PcargoJobs=` sets its jobs).
 The app's version is the one in the root `Cargo.toml`. `cargo test -p nri-android` covers the relay (a datagram
 from a stand-in VPN interface to a real server and back) without a phone.
 

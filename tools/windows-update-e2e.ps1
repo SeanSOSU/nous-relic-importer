@@ -2,9 +2,10 @@
 #   tools\windows-update-e2e.ps1 -Old <older build> -Feed <signed folder> [-Phase quiet|active]
 # <signed folder> holds latest.json and the newer build (nri-release sign --base-url http://127.0.0.1:8765/), signed
 # with the key the older build trusts; it is served on that address. The older build runs from the install folder of
-# a scratch LOCALAPPDATA, so it counts as installed, with --emulator (no admin, no live game) and --headless.
+# a scratch LOCALAPPDATA, so it counts as installed, with --test-relay (no admin, no live game) and
+# --headless; it must be a build that has that option.
 #   quiet:  no game traffic: it downloads the newer build, verifies it and hands over within seconds
-#   active: a game session through the emulator relay: it waits for the session and five quiet minutes after it
+#   active: a game session through the test relay: it waits for the session and five quiet minutes after it
 # Either way the newer build must replace the installed file, start, find itself up to date and quit when asked.
 param(
     [Parameter(Mandatory)][string]$Old,
@@ -57,18 +58,18 @@ function Quit {
 if (Get-Process nous-relic-importer -ErrorAction SilentlyContinue) { Fail 'Nous Relic Importer is already running; quit it first' }
 $server = Start-Process -FilePath python -ArgumentList '-m', 'http.server', '8765', '--bind', '127.0.0.1', '--directory', $Feed -PassThru -WindowStyle Hidden
 Start-Sleep -Seconds 2
-$app = Start-Process -FilePath $installed -ArgumentList '--emulator', '--headless', '--update-feed', 'http://127.0.0.1:8765/latest.json' -PassThru
+$app = Start-Process -FilePath $installed -ArgumentList '--test-relay', '--headless', '--update-feed', 'http://127.0.0.1:8765/latest.json' -PassThru
 Stamp "started the installed older build as pid $($app.Id); the feed offers $($latest.version)"
 
 if ($Phase -eq 'active') {
-    # The relay forwards 127.0.0.1:23301 to the emulator on 127.0.0.2:23301: stand in for both ends.
+    # The relay forwards 127.0.0.1:23301 to 127.0.0.2:23301: stand in for both ends.
     $game = Start-ThreadJob -ArgumentList $GameSeconds -ScriptBlock {
         param($seconds)
-        $emulator = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Parse('127.0.0.2'), 23301)
-        $emulator.Start()
+        $listener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Parse('127.0.0.2'), 23301)
+        $listener.Start()
         $client = [Net.Sockets.TcpClient]::new()
         foreach ($try in 1..100) { try { $client.Connect('127.0.0.1', 23301); break } catch { Start-Sleep -Milliseconds 200 } }
-        $session = $emulator.AcceptTcpClient()
+        $session = $listener.AcceptTcpClient()
         $chunk, $buffer, $received = [byte[]]::new(64), [byte[]]::new(4096), 0
         $end = (Get-Date).AddSeconds($seconds)
         while ((Get-Date) -lt $end) {
@@ -76,7 +77,7 @@ if ($Phase -eq 'active') {
             Start-Sleep -Seconds 1
             while ($client.GetStream().DataAvailable) { $received += $client.GetStream().Read($buffer, 0, $buffer.Length) }
         }
-        $session.Close(); $client.Close(); $emulator.Stop()
+        $session.Close(); $client.Close(); $listener.Stop()
         "$received bytes went through the relay in $seconds s"
     }
     Stamp "a game session through the relay for $GameSeconds s"

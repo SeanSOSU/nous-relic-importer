@@ -1,5 +1,5 @@
 //! Runs the app on Linux once it is set up: the socket server with the window's page, the capture (or a replay,
-//! or the emulator relay), the tray icon, and what the tray and the window ask for, until Quit.
+//! or the test relay), the tray icon, and what the tray and the window ask for, until Quit.
 
 use std::path::PathBuf;
 use std::pin::Pin;
@@ -16,12 +16,12 @@ use crate::hub::{Hub, Status};
 use crate::record::Recorder;
 use crate::update::Updater;
 use crate::view::{self, Setup};
-use crate::{PORT, capture, emulator, server};
+use crate::{PORT, capture, server, test_relay};
 
 pub enum Work {
     Capture(Pin<Box<dyn Stream<Item = Vec<u8>> + Send>>),
     Replay(PathBuf),
-    Emulator(Option<Arc<Recorder>>),
+    TestRelay(Option<Arc<Recorder>>),
     /// The capture could not start; the status already says why.
     Nothing,
 }
@@ -141,8 +141,8 @@ pub fn run(hub: Hub, updater: Updater, launch: Launch, work: Work, quit: Signal,
                 Ok(Ok(export)) => hub.publish_saved(export),
                 _ => hub.set_status(Status::Failed(format!("could not read {}", path.display()))),
             },
-            Work::Emulator(recorder) => {
-                tokio::spawn(emulator::run(hub.clone(), recorder));
+            Work::TestRelay(recorder) => {
+                tokio::spawn(test_relay::run(hub.clone(), recorder));
             }
             Work::Nothing => {}
         }

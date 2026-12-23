@@ -4,7 +4,7 @@
 //! never leaves it.
 //!
 //! The live game's traffic is KCP over UDP, encrypted, and goes through reliquary exactly as the desktop app's
-//! does. The PearlSR emulator's is plain TCP, read with the same frame reader the app's emulator mode uses.
+//! does. A test session's is plain TCP, read with the same frame reader the app's test mode uses.
 
 use std::collections::HashMap;
 
@@ -13,7 +13,7 @@ use reliquary::network::command::{GameCommand, GameCommandError};
 use reliquary::network::{GamePacket, GameSniffer, NetworkError};
 use sync_core::export::Exporter;
 use sync_core::export::fribbels::OptimizerExporter;
-use sync_core::packets::{EMULATOR_PORT, TcpStream, Transport, ethernet_frame, ip_packet, transport};
+use sync_core::packets::{TEST_PORT, TcpStream, Transport, ethernet_frame, ip_packet, transport};
 
 mod capture;
 use capture::{Packet, read_capture};
@@ -84,7 +84,7 @@ pub fn decode(capture: &[u8]) -> Result<String, String> {
                 }
             }
             // Only the server's side carries the account.
-            Transport::Tcp { src, dst, seq, syn, payload } if src == EMULATOR_PORT => {
+            Transport::Tcp { src, dst, seq, syn, payload } if src == TEST_PORT => {
                 decoder.game_packets += 1;
                 for frame in tcp.entry(dst).or_default().push(seq, syn, payload) {
                     if let Ok(command) = GameCommand::try_new(frame) {

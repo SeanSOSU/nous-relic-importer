@@ -7,13 +7,13 @@ use std::collections::HashMap;
 use futures::{Stream, StreamExt};
 use reliquary::network::command::{GameCommand, GameCommandError};
 use reliquary::network::{ConnectionPacket, GamePacket, GameSniffer, NetworkError};
-use sync_core::packets::{EMULATOR_PORT, TcpStream, Transport, ip_in_ethernet, transport};
+use sync_core::packets::{TEST_PORT, TcpStream, Transport, ip_in_ethernet, transport};
 use tracing::{debug, info};
 
 use crate::accounts::Accounts;
 use crate::hub::{Hub, Status};
 
-/// Everything one capture has seen: the live game's KCP sessions, and the emulator's TCP streams.
+/// Everything one capture has seen: the live game's KCP sessions, and a test session's TCP streams.
 #[derive(Default)]
 pub struct Decoder {
     sniffer: GameSniffer,
@@ -28,7 +28,7 @@ impl Decoder {
     pub fn frame(&mut self, hub: &Hub, frame: Vec<u8>) {
         let game = match ip_in_ethernet(&frame).map(|(_, ip)| transport(ip)) {
             // Only the server's side carries the account.
-            Some(Transport::Tcp { src: EMULATOR_PORT, dst, seq, syn, payload }) => {
+            Some(Transport::Tcp { src: TEST_PORT, dst, seq, syn, payload }) => {
                 hub.game_seen();
                 let session = 0x8000_0000 | u32::from(dst);
                 for frame in self.tcp.entry(dst).or_default().push(seq, syn, payload) {
@@ -116,7 +116,7 @@ mod tests {
     use reliquary::network::command::proto::GetBagScRsp::GetBagScRsp;
     use reliquary::network::command::proto::PlayerSyncScNotify::PlayerSyncScNotify;
     use sync_core::frames::{HEAD_MAGIC, TAIL_MAGIC};
-    use sync_core::packets::{EMULATOR_PORT, TcpStream, Transport, ip_in_ethernet, transport};
+    use sync_core::packets::{TEST_PORT, TcpStream, Transport, ip_in_ethernet, transport};
 
     use super::Decoder;
     use super::made_up_login::{self, RELIC_COUNT};
@@ -156,7 +156,7 @@ mod tests {
         segment
     }
 
-    /// The made-up emulator login, through the capture's own path, and what a test needs to carry on as the
+    /// The made-up login, through the capture's own path, and what a test needs to carry on as the
     /// server: the bag it sent, and where its stream ends.
     struct Session {
         hub: Hub,
@@ -171,7 +171,7 @@ mod tests {
             let (hub, mut decoder) = (Hub::new(None), Decoder::default());
             let (mut stream, mut bag, mut end) = (TcpStream::default(), None, None);
             for frame in pcap_frames(&made_up_login::pcap()) {
-                if let Some(Transport::Tcp { src: EMULATOR_PORT, seq, syn, payload, .. }) = ip_in_ethernet(frame).map(|(_, ip)| transport(ip)) {
+                if let Some(Transport::Tcp { src: TEST_PORT, seq, syn, payload, .. }) = ip_in_ethernet(frame).map(|(_, ip)| transport(ip)) {
                     if !payload.is_empty() {
                         end = Some((frame.to_vec(), seq.wrapping_add(payload.len() as u32)));
                     }

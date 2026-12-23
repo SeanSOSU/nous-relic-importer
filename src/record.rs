@@ -1,7 +1,7 @@
-//! `--record <file>` with `--emulator`: writes the relayed emulator session as a pcap capture, the same kind of
+//! `--record <file>` with `--test-relay`: writes the relayed session as a pcap capture, the same kind of
 //! file a phone's capture app saves, so the capture-file decoder can be tested on a real login without a live
 //! account. Each chunk becomes an Ethernet/IPv4/TCP packet between 127.0.0.1 (the client) and 127.0.0.2
-//! (PearlSR); checksums are left zero, as captures of loopback traffic carry them.
+//! (the server); checksums are left zero, as captures of loopback traffic carry them.
 
 use std::collections::HashMap;
 use std::fs::File;

@@ -11,7 +11,7 @@ use std::task::{Context, Poll};
 use std::time::Duration;
 
 use ipstack::{IpStack, IpStackConfig, IpStackStream, IpStackTcpStream, IpStackUdpStream};
-use sync_core::packets::{EMULATOR_PORT, Transport, ethernet_frame, transport};
+use sync_core::packets::{TEST_PORT, Transport, ethernet_frame, transport};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, ReadBuf, copy_bidirectional};
 use tokio::net::{TcpStream, UdpSocket};
 use tokio::sync::mpsc::UnboundedSender;
@@ -20,10 +20,10 @@ use tracing::debug;
 
 pub const MTU: u16 = 1500;
 
-/// The game's packets: KCP over UDP on its ports, or the PearlSR emulator's plain TCP.
+/// The game's packets: KCP over UDP on its ports, or a test session's plain TCP.
 fn is_game(ip: &[u8]) -> bool {
     match transport(ip) {
-        Transport::Tcp { src, dst, .. } => src == EMULATOR_PORT || dst == EMULATOR_PORT,
+        Transport::Tcp { src, dst, .. } => src == TEST_PORT || dst == TEST_PORT,
         other => other.is_game(),
     }
 }
@@ -249,7 +249,7 @@ mod tests {
     fn only_the_games_packets_reach_the_decoder() {
         assert!(is_game(&ipv4(17, 51000, 23301)), "KCP to the game server");
         assert!(is_game(&ipv4(17, 23302, 51000)), "KCP from it");
-        assert!(is_game(&ipv4(6, 23301, 51000)), "the emulator's TCP");
+        assert!(is_game(&ipv4(6, 23301, 51000)), "a test session's TCP");
         assert!(!is_game(&ipv4(6, 51000, 443)), "the game's HTTPS");
         assert!(!is_game(&ipv4(17, 51000, 53)), "a DNS lookup");
     }

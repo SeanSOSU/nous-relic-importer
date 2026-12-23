@@ -50,7 +50,7 @@ android {
     }
 }
 
-// The engine (android/engine) for each ABI the app ships: phones run arm64, the emulator x86_64. cargo-ndk
+// The engine (android/engine) for each ABI the app ships: phones run arm64, some other devices x86_64. cargo-ndk
 // writes it to src/main/jniLibs, which the build packs as it is.
 val ndk = androidComponents.sdkComponents.ndkDirectory
 val rustEngine = tasks.register<Exec>("rustEngine") {
