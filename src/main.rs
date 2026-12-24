@@ -194,7 +194,7 @@ fn main() {
             }
             return;
         }
-        if win::SingleInstance::other_running() && !win::Signal::quit_and_wait(std::time::Duration::from_secs(10)) {
+        if win::SingleInstance::other_running() && !win::Signal::quit_and_wait(update::STEP_ASIDE) {
             win::message(i18n::t("Quit Nous Relic Importer from its tray icon, then uninstall it again."));
             return;
         }
@@ -236,7 +236,7 @@ fn main() {
         if !options.portable && !install::running_installed() {
             if win::SingleInstance::other_running() {
                 // A different build: an update. The running copy steps aside so this one can replace it.
-                if !win::Signal::quit_and_wait(std::time::Duration::from_secs(10)) {
+                if !win::Signal::quit_and_wait(update::STEP_ASIDE) {
                     win::message(i18n::t("Quit Nous Relic Importer from its tray icon, then run this again to update it."));
                     return;
                 }
@@ -392,8 +392,6 @@ fn may_capture(exe: &std::path::Path) -> bool {
 
 #[cfg(target_os = "linux")]
 fn main() {
-    use std::time::Duration;
-
     use linux::app::{Launch, Work};
     use linux::{Signal, SingleInstance, install, message};
 
@@ -422,7 +420,7 @@ fn main() {
     linux::drop_capabilities();
 
     if options.uninstall {
-        if SingleInstance::other_running() && !Signal::quit_and_wait(Duration::from_secs(10)) {
+        if SingleInstance::other_running() && !Signal::quit_and_wait(update::STEP_ASIDE) {
             message(i18n::t("Quit Nous Relic Importer from its tray icon, then uninstall it again."));
             return;
         }
@@ -444,7 +442,7 @@ fn main() {
         }
         if !options.portable && !install::running_installed() {
             // A different build: an update. The running copy steps aside so this one can replace it.
-            if SingleInstance::other_running() && !Signal::quit_and_wait(Duration::from_secs(10)) {
+            if SingleInstance::other_running() && !Signal::quit_and_wait(update::STEP_ASIDE) {
                 message(i18n::t("Quit Nous Relic Importer from its tray icon, then run this again to update it."));
                 return;
             }

@@ -39,8 +39,8 @@ const EVERY: Duration = Duration::from_secs(6 * 3600);
 const EVERY_TESTING: Duration = Duration::from_secs(15 * 60);
 const RETRY: Duration = Duration::from_secs(30 * 60);
 /// How long a new copy waits for the running one to quit once asked. It is on its way out by then, so giving up
-/// early leaves nothing running (11-12: a copy took over 20 s to let go).
-const STEP_ASIDE: Duration = Duration::from_secs(3 * 60);
+/// early leaves nothing running (11-12: a copy took over 20 s to let go). A download run by hand waits as long.
+pub const STEP_ASIDE: Duration = Duration::from_secs(3 * 60);
 /// How long the game must have been quiet before an update installs by itself.
 const QUIET: Duration = Duration::from_secs(5 * 60);
 /// A version that would not install is not downloaded again for this long.
