@@ -701,7 +701,7 @@ mod tests {
 
     #[test]
     fn versions_compare_by_number_and_feeds_must_be_https_off_this_machine() {
-        assert!(newer("0.2.0", "0.1.9") && newer("0.10.0", "0.9.0") && newer("1.0.0", "0.99.99"));
+        assert!(newer("0.2.0", "0.1.9") && newer("0.10.0", "0.9.0") && newer("4.8.0", "0.2.8") && newer("4.10.0", "4.9.9"));
         assert!(!newer("0.1.0", "0.1.0") && !newer("0.1.0", "0.2.0") && !newer("0.2", "0.1.0") && !newer("0.2.0-beta", "0.1.0"));
         assert!(allowed(crate::UPDATE_FEED) && allowed("http://127.0.0.1:8765/latest.json") && allowed("http://localhost/x"));
         assert!(!allowed("http://example.com/latest.json") && !allowed("http://127.0.0.1.example.com/x") && !allowed("ftp://x"));

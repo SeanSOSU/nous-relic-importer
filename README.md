@@ -145,11 +145,11 @@ to it. Once [Reliquary](https://github.com/IceDynamix/reliquary) has tagged the 
    characters, light cones and relic sets are in the tables: the exporter leaves out any item they do not name. Put
    the patch's new characters and light cones in `core/tests/game_tables.rs`, which checks that a login brings them in.
    If it finds a character missing from one of the tables, that commit is not whole yet: take a later one.
-5. Raise `version` in `Cargo.toml`, `cargo test --workspace`, the release builds, and publish them (below).
-   Installed copies pick the new version up within six hours.
+5. Set `version` in `Cargo.toml` to the game's patch (`4.9.0` for 4.9), `cargo test --workspace`, the release builds,
+   and publish them (below). Installed copies pick the new version up within six hours.
 
 `tools/patch-check.ps1` prepares this by itself. When Reliquary has a tag newer than the one `main` builds on, it
-makes a local branch, `reliquary-<tag>`, in a worktree beside the repo (`<repo>-patch`): steps 1 and 4, the next patch
+makes a local branch, `reliquary-<tag>`, in a worktree beside the repo (`<repo>-patch`): steps 1 and 4, the next
 version, then `cargo test --workspace` and the Windows `cargo build --release` there, committed whatever they say.
 When TurnBasedGameData has moved past `main`'s `core/gamedata.rev` with no new Reliquary tag, or since that tag's branch
 was made (the game's data can land before Reliquary's tag, and a hotfix can add items without one), it does the same
@@ -185,12 +185,13 @@ repo (`*.key` is ignored) and back it up. If it is lost, installed copies can on
 hand. If it leaks, anyone who can serve the feed can push an update. `nri-release keygen <secret key file>
 update-key.pub` makes a new one, protected by a password if you add `--password`.
 
-1. Raise `version` in `Cargo.toml` and build both platforms (above).
+1. Raise `version` in `Cargo.toml` and build both platforms (above). It is the game's patch and a count: `4.8.0` is the
+   first build for game 4.8, `4.8.1` the next one, whatever it changes.
 2. Sign the builds and write the feed into `dist/`:
 
    ```
    cargo run -p nri-release -- sign --key <secret key file> --out dist \
-     --base-url https://github.com/SeanSOSU/nous-relic-importer/releases/download/v0.2.0/ \
+     --base-url https://github.com/SeanSOSU/nous-relic-importer/releases/download/v4.8.0/ \
      windows-x86_64=target/release/nous-relic-importer.exe linux-x86_64=<the Linux build>
    ```
 
@@ -206,13 +207,13 @@ update-key.pub` makes a new one, protected by a password if you add `--password`
    ```
 
    `apksigner verify --print-certs dist/nous-relic-importer.apk` should name `CN=Nous Relic Importer`.
-4. Publish `dist/` as that release: `gh release create v0.2.0 dist/* --title "Nous Relic Importer 0.2.0"`. The installed
+4. Publish `dist/` as that release: `gh release create v4.8.0 dist/* --title "Nous Relic Importer 4.8.0"`. The installed
    copies read `releases/latest/download/latest.json`, so the newest release must not be a draft or prerelease.
 
 **Releasing a candidate** keeps the Windows build the test channel ran. Build the Linux one and the APK at the
 candidate's commit, sign both builds into `dist/` as in step 2 (the Windows one from the candidate's release), upload
-the Linux build, its `.minisig`, the APK and the new `latest.json` over the candidate's (`gh release upload v0.2.2 ...
---clobber`), then `gh release edit v0.2.2 --prerelease=false --latest --title "Nous Relic Importer 0.2.2"`.
+the Linux build, its `.minisig`, the APK and the new `latest.json` over the candidate's (`gh release upload v4.8.0 ...
+--clobber`), then `gh release edit v4.8.0 --prerelease=false --latest --title "Nous Relic Importer 4.8.0"`.
 
 `cargo run -p nri-release -- verify <download>`, with the download's `.minisig` beside it, checks a download by hand
 and says what it is signed as (`minisign -Vm <download> -p update-key.pub` does too).

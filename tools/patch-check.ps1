@@ -3,7 +3,7 @@
 # core/gamedata.rev pins, it prepares the update on a local branch in a worktree beside the repo (<repo>-patch):
 # reliquary-<tag> when the protocol moved (tools/update-reliquary.ps1, and the newest game data with it), otherwise
 # gamedata-<commit>. A move some branch already carries is not prepared again, so game data that moves after a
-# protocol branch was made gets a gamedata-<commit> of its own. It raises the patch version, runs
+# protocol branch was made gets a gamedata-<commit> of its own. It sets the next version (Get-NextVersion), runs
 # `cargo test --workspace` and `cargo build --release`, and commits whatever they said. When the release build
 # passes, tools/publish-candidate.ps1 puts the branch on the test channel as a GitHub pre-release. It reports with a
 # Windows notification and target/patch-check/<branch>.md, and logs every run in target/patch-check/patch-check.log.
@@ -43,6 +43,16 @@ if ($Register) {
     Register-ScheduledTask @task -Force | Out-Null
     Write-Host "Registered `"$taskName`": Thursdays at 10:00, or as soon as it can after a missed one."
     return
+}
+
+# The version after $Current: versions are the game's patch and a count, 4.8.0, 4.8.1. Game data of a later patch (its
+# title says which: OSPRODWin4.9.0_...) starts that patch's count, 4.9.0; anything else counts one up.
+function Get-NextVersion([string]$Current, [string]$DataTitle) {
+    $now = Get-Version $Current
+    if ($DataTitle -match 'Win(\d+)\.(\d+)\.\d+_' -and [version]"$($Matches[1]).$($Matches[2]).0" -gt $now) {
+        return "$($Matches[1]).$($Matches[2]).0"
+    }
+    "$($now.Major).$($now.Minor).$($now.Build + 1)"
 }
 
 function Get-Version([string]$Tag) {
@@ -156,7 +166,7 @@ try {
     if ($tables) { $moves += $tablesMove }
     $branch = if ($protocol) { "reliquary-$newest" } else { "gamedata-$($data.short_id)" }
     $version ="$($package.Groups[1].Value).$($package.Groups[2].Value)"
-    $next = "$($package.Groups[1].Value).$([int]$package.Groups[2].Value + 1)"
+    $next = Get-NextVersion $version $data.title
     if ($DryRun) {
         Write-Log "Would prepare branch $branch in ${Worktree}: $($moves -join ', '), version $version -> $next, then cargo test and the release build."
         return
